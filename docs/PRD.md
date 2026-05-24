@@ -59,9 +59,9 @@ A single static Rust binary, `trace`, that:
    the tool unions `git diff` + `git status` to reduce the candidate set
    further. Sub-second on typical repos.
 
-4. **Exposes six subcommands** that answer the questions a developer and
+4. **Exposes seven subcommands** that answer the questions a developer and
    an auditor actually ask: `check`, `show`, `path`, `orphans`, `export`,
-   `force-rescan`. Bare `trace` prints help (or an onboarding screen for
+   `force-rescan`, `init`. Bare `trace` prints help (or an onboarding screen for
    empty graphs).
 
 5. **Enforces authoring discipline** through a fixed error catalog (dangling
@@ -210,6 +210,15 @@ Function-level parsing via tree-sitter is gated behind
 `[tree_sitter] enable = true`. The default uses the comment-syntax table
 and target-line heuristic, which is sufficient for ~95% of cases.
 
+When tree-sitter is enabled, mentions are detected by walking comment
+AST nodes; string literals, raw-string blocks, and other non-comment
+regions are not scanned. The heuristic path's regex scan does match
+comment-shaped content inside strings (e.g. `"// implements REQ-1"` in
+a test fixture), so toggling `enable = true` can cause such mentions
+to disappear. This is the intended precision improvement, not a
+regression — flag any genuine mention that lived in a string literal
+as a separate bug.
+
 ### REQ-011: SQLite cache at `.trace/cache.db`
 
 The derived graph is stored in `.trace/cache.db` with WAL mode,
@@ -342,6 +351,27 @@ No `~/.config/trace`, no telemetry, no first-run prompts.
 This PRD is itself a valid input to the tool. Scanning the repo must
 materialize a `Requirement` node for each `### REQ-NNN:` heading in
 `docs/PRD.md`.
+
+### REQ-030: Default orphans is auditor-shaped per-node coverage
+
+`trace orphans` invoked without `--kind`, `--without`, or `--unreferenced`
+answers the bidirectional traceability questions an auditor asks. Over the
+directed spine edges (`verifies`, `implements`, `refines`) a node is orphan
+when:
+
+- It is a `Requirement` that no `Test` reaches via outgoing spine edges
+  (directly, or transitively through implementing code/design or refined
+  requirements) — "every requirement must be verified."
+- It is a `Test` whose outgoing spine edges never reach a `Requirement` —
+  "every test must justify its existence."
+- It is a `Code` or `Design` node whose outgoing spine edges never reach a
+  `Requirement` — "every code/design artifact must trace to a requirement."
+
+Shared components do not count: verification must directly target the
+node. Per-node "show me the verification chain for REQ-N" is the job of
+`trace path`; graph-integrity findings (dangling refs, duplicate
+definitions, cycles) belong to `trace check`. The flag-driven `orphans`
+modes (`--kind`, `--without`, `--unreferenced`) are unchanged.
 
 ## Implementation Decisions
 
