@@ -13,6 +13,13 @@ fn id_re() -> &'static Regex {
     })
 }
 
+fn code_ref_with_verb_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?:(?P<verb>[a-z_]+)\s+)?(?P<id>(?:code|test):[^\s:]+:[A-Za-z_][A-Za-z0-9_]*)").unwrap()
+    })
+}
+
 fn leading_verb_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
@@ -90,6 +97,59 @@ pub fn parse_mentions(path: &str, text: &str, ext: &str, cfg: &Config, out: &mut
             if requires_explicit(&verb) && explicit.is_none() {
                 continue;
             }
+
+            let target_line = match kind {
+                LineKind::CommentInline(_) => idx + 1,
+                LineKind::CommentOnly(_) => find_target_line(&lines, &line_kinds, idx),
+                LineKind::MarkdownBody => idx + 1,
+                LineKind::Code | LineKind::Heading | LineKind::HtmlComment | LineKind::Blank => unreachable!(),
+            };
+            let target_content = lines.get(target_line - 1).copied().unwrap_or("").to_string();
+
+            let (src_id, node_kind): (String, &str) = if ext == "md" {
+                (format!("md:{path}:{}", target_line), "markdown_body")
+            } else {
+                let label = match classification {
+                    Classification::Test => "test",
+                    _ => "code",
+                };
+                let kind_str = if matches!(classification, Classification::Test) { "test" } else { "code" };
+                (format!("{label}:{path}:{target_line}"), kind_str)
+            };
+            if seen_node_ids.insert(src_id.clone()) {
+                out.nodes.push(Node {
+                    id: src_id.clone(),
+                    kind: node_kind.to_string(),
+                    title: None,
+                    line_content: Some(target_content),
+                    def_file: path.into(),
+                    def_line: target_line as i64,
+                    heading_level: None,
+                });
+            }
+
+            out.edges.push(Edge {
+                src_node: src_id,
+                dst_node: id.to_string(),
+                verb,
+                src_file: path.into(),
+                src_line: (idx + 1) as i64,
+            });
+        }
+
+        // Also extract `code:<file>:<name>` / `test:<file>:<name>` references,
+        // optionally preceded by an explicit verb token. These remain in
+        // unresolved form; the scan conductor rewrites them to concrete
+        // `code:<file>:<line>` IDs once all files are parsed.
+        for cap in code_ref_with_verb_re().captures_iter(scan_text) {
+            let id = cap.name("id").unwrap().as_str();
+            let explicit_verb = cap.name("verb").map(|m| m.as_str());
+            let known_explicit: Option<&str> = explicit_verb
+                .filter(|v| cfg.verbs.known.iter().any(|k| k == *v));
+            let in_md_body = matches!(kind, LineKind::MarkdownBody);
+            let (verb, _src) = resolve_verb(known_explicit, in_md_body, classification);
+            if verb.is_empty() { continue; }
+            if requires_explicit(&verb) && known_explicit.is_none() { continue; }
 
             let target_line = match kind {
                 LineKind::CommentInline(_) => idx + 1,

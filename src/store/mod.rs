@@ -224,6 +224,20 @@ impl Store {
         &self.conn
     }
 
+    pub fn issues_in_file(&self, path: &str) -> Result<Vec<Issue>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT code, severity, file, line, message FROM issues WHERE file = ?1",
+        )?;
+        let rows = stmt.query_map([path], |row| Ok(Issue {
+            code: row.get(0)?,
+            severity: row.get(1)?,
+            file: row.get(2)?,
+            line: row.get(3)?,
+            message: row.get(4)?,
+        }))?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
     pub fn nodes_in_file(&self, path: &str) -> Result<Vec<Node>> {
         let mut stmt = self.conn.prepare(
             "SELECT id, kind, title, line_content, def_file, def_line, heading_level
