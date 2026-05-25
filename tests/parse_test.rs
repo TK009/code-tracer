@@ -73,3 +73,119 @@ fn separator_variants_accepted() {
         assert_eq!(c.nodes[0].title.as_deref(), Some("Title"), "sep={sep:?}");
     }
 }
+
+#[test]
+fn rust_comment_above_function_defines_code_node_and_implements_edge() {
+    let text = "// implements REQ-1\nfn foo() {}\n";
+    let cfg = Config::default();
+    let c = parse(Path::new("src/lib.rs"), text.as_bytes(), &cfg);
+    assert_eq!(c.nodes.len(), 1);
+    assert_eq!(c.nodes[0].id, "code:src/lib.rs:2");
+    assert_eq!(c.nodes[0].kind, "code");
+    assert_eq!(c.nodes[0].line_content.as_deref(), Some("fn foo() {}"));
+    assert_eq!(c.edges.len(), 1);
+    let e = &c.edges[0];
+    assert_eq!(e.src_node, "code:src/lib.rs:2");
+    assert_eq!(e.dst_node, "REQ-1");
+    assert_eq!(e.verb, "implements");
+    assert_eq!(e.src_line, 1);
+}
+
+#[test]
+fn test_file_default_verb_is_verifies() {
+    let text = "# REQ-1\ndef test_thing(): pass\n";
+    let cfg = Config::default();
+    let c = parse(Path::new("tests/test_a.py"), text.as_bytes(), &cfg);
+    assert_eq!(c.edges.len(), 1);
+    assert_eq!(c.edges[0].verb, "verifies");
+}
+
+#[test]
+fn markdown_body_default_verb_is_refers_to() {
+    let text = "# Random Heading\n\nThis paragraph refers to REQ-1 inline.\n";
+    let cfg = Config::default();
+    let c = parse(Path::new("docs/notes.md"), text.as_bytes(), &cfg);
+    let mentions: Vec<_> = c.edges.iter().filter(|e| e.dst_node == "REQ-1").collect();
+    assert_eq!(mentions.len(), 1, "edges = {:?}", c.edges);
+    assert_eq!(mentions[0].verb, "refers_to");
+}
+
+#[test]
+fn refines_requires_explicit_verb() {
+    let cfg = Config::default();
+    let ok = parse(Path::new("docs/a.md"), "refines REQ-1\n".as_bytes(), &cfg);
+    assert!(ok.edges.iter().any(|e| e.verb == "refines"), "explicit refines works");
+
+    let body = parse(Path::new("docs/a.md"), "Mention REQ-1\n".as_bytes(), &cfg);
+    assert!(body.edges.iter().all(|e| e.verb != "refines"));
+}
+
+#[test]
+fn prose_lowercase_word_before_id_is_not_misread_as_verb() {
+    let cfg = Config::default();
+    let c = parse(Path::new("docs/a.md"), "see also REQ-1 below\n".as_bytes(), &cfg);
+    let edges_to_req1: Vec<_> = c.edges.iter().filter(|e| e.dst_node == "REQ-1").collect();
+    assert_eq!(edges_to_req1.len(), 1, "edges={:?}, issues={:?}", c.edges, c.issues);
+    assert_eq!(edges_to_req1[0].verb, "refers_to");
+    assert!(c.issues.iter().all(|i| i.code != "UNKNOWN_VERB"));
+}
+
+#[test]
+fn unknown_verb_is_an_error_only_at_comment_start() {
+    let text = "// frobnicates REQ-1\nfn foo() {}\n";
+    let cfg = Config::default();
+    let c = parse(Path::new("src/lib.rs"), text.as_bytes(), &cfg);
+    assert!(c.issues.iter().any(|i| i.code == "UNKNOWN_VERB"));
+    assert!(c.edges.is_empty(), "no edge should be created when verb is unknown");
+}
+
+#[test]
+fn prose_after_known_verb_does_not_create_extra_edges() {
+    let text = "// implements REQ-1 alongside REQ-2\nfn foo() {}\n";
+    let cfg = Config::default();
+    let c = parse(Path::new("src/lib.rs"), text.as_bytes(), &cfg);
+    let to_r1: Vec<_> = c.edges.iter().filter(|e| e.dst_node == "REQ-1").collect();
+    let to_r2: Vec<_> = c.edges.iter().filter(|e| e.dst_node == "REQ-2").collect();
+    assert_eq!(to_r1.len(), 1);
+    assert_eq!(to_r1[0].verb, "implements");
+    assert_eq!(to_r2.len(), 1);
+    assert_eq!(to_r2[0].verb, "implements", "default for code file is `implements`");
+}
+
+#[test]
+fn inline_comment_targets_its_own_line() {
+    let text = "fn foo() {} // implements REQ-1\n";
+    let cfg = Config::default();
+    let c = parse(Path::new("src/lib.rs"), text.as_bytes(), &cfg);
+    assert_eq!(c.nodes.len(), 1);
+    assert_eq!(c.nodes[0].def_line, 1);
+    assert_eq!(c.edges.len(), 1);
+    assert_eq!(c.edges[0].src_node, "code:src/lib.rs:1");
+}
+
+#[test]
+fn target_line_skips_blank_and_subsequent_comments() {
+    let text = "// implements REQ-1\n// another comment\n\nfn foo() {}\n";
+    let cfg = Config::default();
+    let c = parse(Path::new("src/lib.rs"), text.as_bytes(), &cfg);
+    assert_eq!(c.nodes.len(), 1);
+    assert_eq!(c.nodes[0].def_line, 4);
+    assert_eq!(c.nodes[0].line_content.as_deref(), Some("fn foo() {}"));
+}
+
+#[test]
+fn missing_comment_syntax_warns() {
+    let text = "implements REQ-1\nfn foo() {}\n";
+    let cfg = Config::default();
+    let c = parse(Path::new("src/lib.exotic"), text.as_bytes(), &cfg);
+    assert!(c.issues.iter().any(|i| i.code == "MISSING_COMMENT_SYNTAX"));
+    assert!(c.edges.iter().any(|e| e.dst_node == "REQ-1"));
+}
+
+#[test]
+fn classify_globs_override_extension() {
+    let text = "// REQ-1\nfn foo() {}\n";
+    let cfg = Config::default();
+    let c = parse(Path::new("tests/it.rs"), text.as_bytes(), &cfg);
+    assert_eq!(c.edges[0].verb, "verifies");
+}
