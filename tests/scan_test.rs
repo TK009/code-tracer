@@ -76,3 +76,17 @@ fn ambiguous_code_ref_emits_ambig_code_ref_issue() {
     let issues = s.all_issues().unwrap();
     assert!(issues.iter().any(|i| i.code == "AMBIG_CODE_REF"), "issues = {:?}", issues);
 }
+
+#[test]
+fn scan_in_git_repo_still_finds_initial_files() {
+    let tmp = tempdir().unwrap();
+    std::process::Command::new("git").args(["init"]).current_dir(tmp.path()).output().unwrap();
+    std::process::Command::new("git").args(["config", "user.email", "t@t"]).current_dir(tmp.path()).output().unwrap();
+    std::process::Command::new("git").args(["config", "user.name", "t"]).current_dir(tmp.path()).output().unwrap();
+    fs::write(tmp.path().join("a.md"), "### REQ-1: t\n").unwrap();
+    let mut s = Store::open_in_memory().unwrap();
+    let cfg = Config::default();
+    let stats = scan(tmp.path(), &mut s, &cfg).unwrap();
+    assert!(stats.scanned >= 1);
+    assert_eq!(s.all_nodes().unwrap().len(), 1);
+}

@@ -20,17 +20,41 @@ pub fn scan(root: &Path, store: &mut Store, cfg: &Config) -> Result<ScanStats> {
     let force_all = prior_cfg.as_deref() != Some(cfg_hash.as_str());
     store.set_meta("config_hash", &cfg_hash)?;
 
-    let files = walk(root, cfg)?;
-    let mut stats = ScanStats::default();
-    let mut seen: Vec<String> = Vec::with_capacity(files.len());
+    let all_files = walk(root, cfg)?;
+    let candidate_set: Option<std::collections::HashSet<PathBuf>> = if force_all {
+        None
+    } else if let Some(since) = store.get_meta("last_scanned_commit")? {
+        crate::walk::git_changed_files(root, &since)
+            .map(|v| v.into_iter().collect())
+    } else { None };
 
-    for rel in &files {
-        let abs = root.join(rel);
+    let mut stats = ScanStats::default();
+    let mut seen: Vec<String> = Vec::with_capacity(all_files.len());
+
+    for rel in &all_files {
         let rel_str = rel.to_string_lossy().to_string();
         seen.push(rel_str.clone());
+    }
+
+    for rel in all_files {
+        let abs = root.join(&rel);
+        let rel_str = rel.to_string_lossy().to_string();
+        let in_candidate_set = candidate_set.as_ref().map(|s| s.contains(&rel)).unwrap_or(true);
+        let prior = store.get_fingerprint(&rel_str)?;
+
+        if !force_all && !in_candidate_set {
+            if let Some(p) = &prior {
+                let m = std::fs::metadata(&abs)?;
+                let size = m.len() as i64;
+                let mtime = m.modified()?.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs() as i64;
+                if p.size == size && p.mtime == mtime {
+                    stats.scanned += 1;
+                    continue;
+                }
+            }
+        }
 
         let cur = full(&abs, &rel_str)?;
-        let prior = store.get_fingerprint(&rel_str)?;
         let decision = if force_all { Decision::Changed(cur.clone()) } else { decide(prior.as_ref(), cur.clone()) };
         match decision {
             Decision::Unchanged => {}
@@ -57,8 +81,10 @@ pub fn scan(root: &Path, store: &mut Store, cfg: &Config) -> Result<ScanStats> {
         }
     }
 
+    if let Some(head) = crate::walk::head_commit(root) {
+        store.set_meta("last_scanned_commit", &head)?;
+    }
     resolve_references(store)?;
-
     Ok(stats)
 }
 

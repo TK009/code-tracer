@@ -26,3 +26,39 @@ pub fn walk(root: &Path, cfg: &Config) -> Result<Vec<PathBuf>> {
     out.sort();
     Ok(out)
 }
+
+use git2::Repository;
+
+pub fn git_changed_files(root: &Path, since: &str) -> Option<Vec<PathBuf>> {
+    let repo = Repository::discover(root).ok()?;
+    let head = repo.head().ok()?.peel_to_commit().ok()?;
+    let since_oid = repo.revparse_single(since).ok()?.id();
+    let since_commit = repo.find_commit(since_oid).ok()?;
+    let diff = repo.diff_tree_to_tree(
+        Some(&since_commit.tree().ok()?),
+        Some(&head.tree().ok()?),
+        None,
+    ).ok()?;
+    let mut files: Vec<PathBuf> = Vec::new();
+    diff.foreach(&mut |d, _| {
+        if let Some(p) = d.new_file().path() { files.push(p.to_path_buf()); }
+        if let Some(p) = d.old_file().path() { files.push(p.to_path_buf()); }
+        true
+    }, None, None, None).ok()?;
+    let mut opts = git2::StatusOptions::new();
+    opts.include_untracked(true);
+    if let Ok(statuses) = repo.statuses(Some(&mut opts)) {
+        for entry in statuses.iter() {
+            if let Some(p) = entry.path() { files.push(PathBuf::from(p)); }
+        }
+    }
+    files.sort();
+    files.dedup();
+    Some(files)
+}
+
+pub fn head_commit(root: &Path) -> Option<String> {
+    let repo = Repository::discover(root).ok()?;
+    let head = repo.head().ok()?.peel_to_commit().ok()?;
+    Some(head.id().to_string())
+}
