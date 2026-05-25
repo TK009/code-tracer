@@ -189,3 +189,14 @@ fn classify_globs_override_extension() {
     let c = parse(Path::new("tests/it.rs"), text.as_bytes(), &cfg);
     assert_eq!(c.edges[0].verb, "verifies");
 }
+
+#[test]
+fn duplicate_id_mention_on_same_line_does_not_duplicate_edge() {
+    // PRD-style prose where the same REQ appears twice on one line.
+    let text = "REQ-1 is described in REQ-1 again.\n";
+    let cfg = Config::default();
+    let c = parse(Path::new("docs/a.md"), text.as_bytes(), &cfg);
+    let to_r1: Vec<_> = c.edges.iter().filter(|e| e.dst_node == "REQ-1").collect();
+    assert_eq!(to_r1.len(), 1,
+        "same id mentioned twice on one line must produce one edge, not two: {to_r1:?}");
+}

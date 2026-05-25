@@ -46,6 +46,7 @@ pub fn parse_mentions(path: &str, text: &str, ext: &str, cfg: &Config, out: &mut
     };
     let classification = classify(path, cfg);
     let mut seen_node_ids: HashSet<String> = HashSet::new();
+    let mut seen_edges: HashSet<(String, String, String, i64)> = HashSet::new();
 
     for (idx, raw_line) in lines.iter().enumerate() {
         let kind = line_kinds[idx];
@@ -128,13 +129,16 @@ pub fn parse_mentions(path: &str, text: &str, ext: &str, cfg: &Config, out: &mut
                 });
             }
 
-            out.edges.push(Edge {
-                src_node: src_id,
-                dst_node: id.to_string(),
-                verb,
-                src_file: path.into(),
-                src_line: (idx + 1) as i64,
-            });
+            let src_line = (idx + 1) as i64;
+            if seen_edges.insert((src_id.clone(), id.to_string(), verb.clone(), src_line)) {
+                out.edges.push(Edge {
+                    src_node: src_id,
+                    dst_node: id.to_string(),
+                    verb,
+                    src_file: path.into(),
+                    src_line,
+                });
+            }
         }
 
         // Also extract `code:<file>:<name>` / `test:<file>:<name>` references,
@@ -181,13 +185,16 @@ pub fn parse_mentions(path: &str, text: &str, ext: &str, cfg: &Config, out: &mut
                 });
             }
 
-            out.edges.push(Edge {
-                src_node: src_id,
-                dst_node: id.to_string(),
-                verb,
-                src_file: path.into(),
-                src_line: (idx + 1) as i64,
-            });
+            let src_line = (idx + 1) as i64;
+            if seen_edges.insert((src_id.clone(), id.to_string(), verb.clone(), src_line)) {
+                out.edges.push(Edge {
+                    src_node: src_id,
+                    dst_node: id.to_string(),
+                    verb,
+                    src_file: path.into(),
+                    src_line,
+                });
+            }
         }
     }
 }
