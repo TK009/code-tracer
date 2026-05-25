@@ -160,6 +160,7 @@ pub fn is_orphan(node: &crate::store::Node, by_id: &HashMap<String, crate::store
     }
 }
 
+#[allow(clippy::type_complexity)]
 pub fn spine_adjacency(store: &Store)
     -> Result<(HashMap<String, Vec<String>>, HashMap<String, Vec<String>>)> {
     let mut outgoing: HashMap<String, Vec<String>> = HashMap::new();

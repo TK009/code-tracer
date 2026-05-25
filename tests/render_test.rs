@@ -48,3 +48,17 @@ fn orphans_handles_empty() {
     let s = render_orphans(&OrphansResult { orphans: vec![] });
     assert!(s.contains("(none)"));
 }
+
+#[test]
+fn human_output_is_ascii_only() {
+    let r = OrphansResult { orphans: vec![] };
+    let s = render_orphans(&r);
+    assert!(s.is_ascii(), "non-ASCII bytes in output: {s:?}");
+
+    let issues = vec![Issue {
+        code: "DANGLING_REF".into(), severity: "error".into(),
+        file: "a.rs".into(), line: Some(1), message: "x".into(),
+    }];
+    let s = render_check(&issues);
+    assert!(s.is_ascii());
+}

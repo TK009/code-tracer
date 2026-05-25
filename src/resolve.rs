@@ -58,7 +58,7 @@ pub fn format_ambig_issue(
         let lc = c.line_content.as_deref().unwrap_or("");
         msg.push_str(&format!("\n  - {}:{} {}", c.def_file, c.def_line, lc));
     }
-    msg.push_str("\n");
+    msg.push('\n');
     msg.push_str(AMBIG_REMEDIATION);
     Issue {
         code: "AMBIG_CODE_REF".into(),
