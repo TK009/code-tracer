@@ -191,6 +191,35 @@ fn classify_globs_override_extension() {
 }
 
 #[test]
+fn code_ref_inside_url_is_not_extracted() {
+    // Regression for I4: the code-ref regex used to match anywhere in the
+    // line, so URLs containing colon-separated path segments produced
+    // spurious code-ref edges.
+    let text = "see https://example.com/test:foo:bar for details\n";
+    let cfg = Config::default();
+    let c = parse(Path::new("docs/notes.md"), text.as_bytes(), &cfg);
+    let code_ref_edges: Vec<_> = c.edges.iter()
+        .filter(|e| e.dst_node.starts_with("code:") || e.dst_node.starts_with("test:"))
+        .collect();
+    assert!(code_ref_edges.is_empty(),
+        "URL must not yield a code/test ref edge; got {code_ref_edges:?}");
+}
+
+#[test]
+fn missing_comment_syntax_does_not_warn_when_no_ids_found() {
+    // Regression for I5: a `.toml`/`.lock`/etc file without any IDs should
+    // not produce a MISSING_COMMENT_SYNTAX warning.
+    let text = "[package]\nname = \"foo\"\nversion = \"0.1.0\"\n";
+    let cfg = Config::default();
+    let c = parse(Path::new("Cargo.toml"), text.as_bytes(), &cfg);
+    assert!(
+        c.issues.iter().all(|i| i.code != "MISSING_COMMENT_SYNTAX"),
+        "warning must only fire when raw scan actually finds IDs; got {:?}",
+        c.issues
+    );
+}
+
+#[test]
 fn duplicate_id_mention_on_same_line_does_not_duplicate_edge() {
     // PRD-style prose where the same REQ appears twice on one line.
     let text = "REQ-1 is described in REQ-1 again.\n";

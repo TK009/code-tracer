@@ -1,6 +1,8 @@
 use std::path::Path;
 use trace::config::Config;
 use trace::parse::parse;
+use trace::scan::scan;
+use trace::store::Store;
 
 #[test]
 fn prd_headings_materialize_all_thirty_requirements() {
@@ -35,4 +37,27 @@ fn prd_body_prose_produces_refers_to_edges() {
     let bad: Vec<_> = c.issues.iter().filter(|i| i.code == "UNKNOWN_VERB").collect();
     assert!(bad.is_empty(),
         "UNKNOWN_VERB should not fire on PRD prose: {bad:?}");
+}
+
+#[test]
+fn scan_self_repo_materializes_all_thirty_requirements() {
+    // I7: Run the full scan pipeline against this very repository to catch
+    // panics, INSERT failures, and lost requirements. Excludes the
+    // superpowers plan because its body restates every REQ as a heading and
+    // would conflict with PRD definitions.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut cfg = Config::default();
+    cfg.scan.exclude.push("docs/superpowers/**".into());
+    let mut store = Store::open_in_memory().unwrap();
+    let stats = scan(root, &mut store, &cfg).expect("scan must not panic");
+    assert!(stats.scanned > 0, "expected at least one file scanned");
+    let req_ids: Vec<String> = store.all_nodes().unwrap().into_iter()
+        .filter(|n| n.kind == "requirement")
+        .map(|n| n.id)
+        .collect();
+    for n in 1..=30 {
+        let id = format!("REQ-{:03}", n);
+        assert!(req_ids.iter().any(|r| r == &id),
+            "missing {id}; got {req_ids:?}");
+    }
 }

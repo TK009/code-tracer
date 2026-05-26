@@ -77,6 +77,37 @@ fn ambiguous_code_ref_emits_ambig_code_ref_issue() {
     assert!(issues.iter().any(|i| i.code == "AMBIG_CODE_REF"), "issues = {:?}", issues);
 }
 
+#[ignore = "I6: stale resolved edges after target file changes — see TODO in src/scan.rs"]
+#[test]
+fn git_fast_path_re_resolves_stale_line_form() {
+    // Scenario: docs/r.md depends_on code:src/lib.rs:add (a name-form ref
+    // that resolves to a concrete line). When src/lib.rs is edited so that
+    // `add`'s line number shifts, the cached resolved id `code:src/lib.rs:N`
+    // in docs/r.md's edges becomes stale because docs/r.md itself is
+    // unchanged in the fast path and so isn't re-parsed.
+    let tmp = tempdir().unwrap();
+    fs::create_dir_all(tmp.path().join("src")).unwrap();
+    fs::create_dir_all(tmp.path().join("docs")).unwrap();
+    fs::write(tmp.path().join("src/lib.rs"),
+        "// implements REQ-1\npub fn add(a: i32, b: i32) -> i32 { a + b }\n").unwrap();
+    fs::write(tmp.path().join("docs/r.md"),
+        "### REQ-1: t\n\nNotes: depends_on code:src/lib.rs:add\n").unwrap();
+    let mut s = Store::open_in_memory().unwrap();
+    let cfg = Config::default();
+    scan(tmp.path(), &mut s, &cfg).unwrap();
+
+    // Edit src/lib.rs so `add` shifts down one line.
+    fs::write(tmp.path().join("src/lib.rs"),
+        "// implements REQ-1\n// added a leading comment\npub fn add(a: i32, b: i32) -> i32 { a + b }\n").unwrap();
+    scan(tmp.path(), &mut s, &cfg).unwrap();
+
+    let edges = s.all_edges().unwrap();
+    let resolved: Vec<_> = edges.iter()
+        .filter(|e| e.verb == "depends_on" && e.dst_node == "code:src/lib.rs:3")
+        .collect();
+    assert_eq!(resolved.len(), 1, "edge should re-resolve to new line; edges = {:?}", edges);
+}
+
 #[test]
 fn scan_in_git_repo_still_finds_initial_files() {
     let tmp = tempdir().unwrap();

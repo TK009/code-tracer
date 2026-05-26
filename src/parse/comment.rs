@@ -1,5 +1,7 @@
 use crate::config::{CommentSyntax, Config};
-use crate::parse::verb::{classify, requires_explicit, resolve_verb, Classification};
+use crate::parse::verb::{
+    classify_with, requires_explicit, resolve_verb, Classification, ClassificationContext,
+};
 use crate::parse::Contributions;
 use crate::store::{Edge, Issue, Node};
 use regex::Regex;
@@ -16,7 +18,10 @@ fn id_re() -> &'static Regex {
 fn code_ref_with_verb_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?:(?P<verb>[a-z_]+)\s+)?(?P<id>(?:code|test):[^\s:]+:[A-Za-z_][A-Za-z0-9_]*)").unwrap()
+        // Require either start-of-text or a non-URL-ish delimiter before the
+        // verb/id. This prevents matches inside URLs like
+        // `https://example.com/test:foo:bar`.
+        Regex::new(r"(?:^|[\s,(\[])(?:(?P<verb>[a-z_]+)\s+)?(?P<id>(?:code|test):[^\s:]+:[A-Za-z_][A-Za-z0-9_]*)").unwrap()
     })
 }
 
@@ -29,22 +34,19 @@ fn leading_verb_re() -> &'static Regex {
 
 pub fn parse_mentions(path: &str, text: &str, ext: &str, cfg: &Config, out: &mut Contributions) {
     let syntax = cfg.comments.by_ext.get(ext).cloned();
-    if syntax.is_none() && ext != "md" {
-        out.issues.push(Issue {
-            code: "MISSING_COMMENT_SYNTAX".into(),
-            severity: "warn".into(),
-            file: path.into(),
-            line: None,
-            message: format!("no comment syntax configured for .{ext}; falling back to raw scan"),
-        });
-    }
+    // Defer the MISSING_COMMENT_SYNTAX warning until we know the raw scan
+    // actually produced at least one edge — otherwise we'd spam warnings on
+    // every `.toml`/`.lock` file that contains no IDs at all.
+    let missing_syntax_warn = syntax.is_none() && ext != "md";
+    let edges_before = out.edges.len();
     let lines: Vec<&str> = text.lines().collect();
     let line_kinds = if ext == "md" {
         classify_markdown_lines(&lines)
     } else {
         classify_lines(&lines, syntax.as_ref())
     };
-    let classification = classify(path, cfg);
+    let ctx = ClassificationContext::new(cfg);
+    let classification = classify_with(path, &ctx);
     let mut seen_node_ids: HashSet<String> = HashSet::new();
     let mut seen_edges: HashSet<(String, String, String, i64)> = HashSet::new();
 
@@ -196,6 +198,16 @@ pub fn parse_mentions(path: &str, text: &str, ext: &str, cfg: &Config, out: &mut
                 });
             }
         }
+    }
+
+    if missing_syntax_warn && out.edges.len() > edges_before {
+        out.issues.push(Issue {
+            code: "MISSING_COMMENT_SYNTAX".into(),
+            severity: "warn".into(),
+            file: path.into(),
+            line: None,
+            message: format!("no comment syntax configured for .{ext}; falling back to raw scan"),
+        });
     }
 }
 

@@ -14,6 +14,14 @@ pub struct ScanStats {
     pub deleted: usize,
 }
 
+// TODO(I6): The git fast-path can leave stale resolved edges. When file B
+// changes (line numbers shift), file A's edges that have already been
+// rewritten to `code:B:<old-line>` are not re-resolved because A itself is
+// unchanged and so is skipped. The cleanest fix is to stop storing resolved
+// IDs and always resolve at query time. A simpler middle ground is to
+// invalidate any file whose edges reference a changed file. See the
+// `#[ignore]`d test `git_fast_path_re_resolves_stale_line_form` in
+// tests/scan_test.rs documenting the failing scenario.
 pub fn scan(root: &Path, store: &mut Store, cfg: &Config) -> Result<ScanStats> {
     let cfg_hash = cfg.hash();
     let prior_cfg = store.get_meta("config_hash")?;

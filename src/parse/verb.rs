@@ -1,6 +1,5 @@
 use crate::config::Config;
 use globset::{Glob, GlobSet, GlobSetBuilder};
-use std::sync::OnceLock;
 
 #[derive(Debug, Clone, Copy)]
 pub enum Classification { Test, Code, Other }
@@ -13,19 +12,30 @@ fn build_set(patterns: &[String]) -> GlobSet {
     b.build().unwrap_or_else(|_| GlobSetBuilder::new().build().unwrap())
 }
 
-/// Caches a (tests, code) globset pair so `classify` is O(1) per call. The
-/// cache assumes `cfg` is stable for the lifetime of the process — which is
-/// true for both CLI runs and tests. If a future caller needs to switch configs
-/// mid-process, plumb the globsets through `Contributions` instead.
-fn cached_sets(cfg: &Config) -> &'static (GlobSet, GlobSet) {
-    static SETS: OnceLock<(GlobSet, GlobSet)> = OnceLock::new();
-    SETS.get_or_init(|| (build_set(&cfg.classify.tests), build_set(&cfg.classify.code)))
+/// A (tests, code) globset pair built from a `Config`. Build once per
+/// `parse()` call and pass into `classify_with`; avoids any process-global
+/// state that could leak between configs.
+pub struct ClassificationContext {
+    pub tests: GlobSet,
+    pub code: GlobSet,
+}
+
+impl ClassificationContext {
+    pub fn new(cfg: &Config) -> Self {
+        Self {
+            tests: build_set(&cfg.classify.tests),
+            code: build_set(&cfg.classify.code),
+        }
+    }
 }
 
 pub fn classify(path: &str, cfg: &Config) -> Classification {
-    let (tests, code) = cached_sets(cfg);
-    if tests.is_match(path) { return Classification::Test; }
-    if code.is_match(path) { return Classification::Code; }
+    classify_with(path, &ClassificationContext::new(cfg))
+}
+
+pub fn classify_with(path: &str, ctx: &ClassificationContext) -> Classification {
+    if ctx.tests.is_match(path) { return Classification::Test; }
+    if ctx.code.is_match(path) { return Classification::Code; }
     Classification::Other
 }
 
