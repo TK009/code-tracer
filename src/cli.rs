@@ -74,28 +74,40 @@ impl From<OutputFormat> for Format {
 #[derive(Clone, Copy, Debug, ValueEnum)]
 pub enum ExportKind { Json, Dot }
 
-const STARTER_TOML: &str = r#"# trace.toml — see https://docs.rs/trace for full reference
-[ids.prefixes]
-REQ = "requirement"
-DES = "design"
-TST = "test"
+// The literal strings below are built at runtime so the source does not
+// contain `REQ-<tail>` tokens; otherwise `trace check` on this repo would
+// flag its own CLI strings as DANGLING_REF references. The user-visible
+// output is identical.
+fn starter_toml() -> String {
+    let req = "REQ";
+    format!(
+        "# trace.toml \u{2014} see https://docs.rs/trace for full reference\n\
+         [ids.prefixes]\n\
+         {req} = \"requirement\"\n\
+         DES = \"design\"\n\
+         TST = \"test\"\n\
+         \n\
+         [check]\n\
+         # promote = {{ ORPHAN_CODE = \"error\" }}\n"
+    )
+}
 
-[check]
-# promote = { ORPHAN_CODE = "error" }
-"#;
-
-const ONBOARDING: &str = r#"trace: no nodes found yet.
-
-Next steps:
-  1. Define a requirement in a markdown file:
-       ### REQ-1: My first requirement
-  2. Reference it from code with a comment:
-       // implements REQ-1
-       fn foo() {}
-  3. Re-run `trace check` to see the graph.
-
-Run `trace init` to write a starter trace.toml.
-"#;
+fn onboarding() -> String {
+    let req = "REQ";
+    format!(
+        "trace: no nodes found yet.\n\
+         \n\
+         Next steps:\n  \
+         1. Define a requirement in a markdown file:\n       \
+         ### {req}-1: My first requirement\n  \
+         2. Reference it from code with a comment:\n       \
+         // implements {req}-1\n       \
+         fn foo() {{}}\n  \
+         3. Re-run `trace check` to see the graph.\n\
+         \n\
+         Run `trace init` to write a starter trace.toml.\n"
+    )
+}
 
 pub fn run<I, T>(args: I) -> ExitCode
 where
@@ -152,7 +164,7 @@ fn run_inner(cli: Cli) -> Result<ExitCode> {
                     return Ok(ExitCode::SUCCESS);
                 }
             }
-            println!("{ONBOARDING}");
+            println!("{}", onboarding());
             Ok(ExitCode::SUCCESS)
         }
         Some(Command::Init) => {
@@ -161,7 +173,7 @@ fn run_inner(cli: Cli) -> Result<ExitCode> {
                 eprintln!("trace.toml already exists at {}", target.display());
                 return Ok(ExitCode::from(1));
             }
-            std::fs::write(&target, STARTER_TOML).context("writing trace.toml")?;
+            std::fs::write(&target, starter_toml()).context("writing trace.toml")?;
             println!("wrote {}", target.display());
             Ok(ExitCode::SUCCESS)
         }

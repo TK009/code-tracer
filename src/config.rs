@@ -30,7 +30,15 @@ pub struct ScanConfig {
 }
 
 fn default_include() -> Vec<String> { vec!["**/*".to_string()] }
-fn default_exclude() -> Vec<String> { vec!["target/**".to_string(), ".trace/**".to_string()] }
+fn default_exclude() -> Vec<String> {
+    vec![
+        "target/**".to_string(),
+        ".trace/**".to_string(),
+        ".git/**".to_string(),
+        ".hg/**".to_string(),
+        ".svn/**".to_string(),
+    ]
+}
 
 impl Default for ScanConfig {
     fn default() -> Self { Self { include: default_include(), exclude: default_exclude() } }

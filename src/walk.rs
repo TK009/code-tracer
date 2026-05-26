@@ -13,7 +13,7 @@ pub fn walk(root: &Path, cfg: &Config) -> Result<Vec<PathBuf>> {
     let exclude = exclude.build()?;
 
     let mut out = Vec::new();
-    for entry in WalkBuilder::new(root).hidden(false).add_custom_ignore_filename(".gitignore").build() {
+    for entry in WalkBuilder::new(root).hidden(true).add_custom_ignore_filename(".gitignore").build() {
         let entry = entry?;
         if !entry.file_type().map(|t| t.is_file()).unwrap_or(false) { continue; }
         let path = entry.path();
