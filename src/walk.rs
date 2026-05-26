@@ -40,6 +40,10 @@ pub fn git_changed_files(root: &Path, since: &str) -> Option<Vec<PathBuf>> {
         None,
     ).ok()?;
     let mut files: Vec<PathBuf> = Vec::new();
+    // For renames git reports `old_file` and `new_file` as different paths;
+    // we want both endpoints in the candidate set so whichever side is on
+    // disk gets re-parsed. The trailing sort + dedup drops any duplicates
+    // from non-rename deltas (where old/new are the same).
     diff.foreach(&mut |d, _| {
         if let Some(p) = d.new_file().path() { files.push(p.to_path_buf()); }
         if let Some(p) = d.old_file().path() { files.push(p.to_path_buf()); }

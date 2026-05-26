@@ -12,6 +12,13 @@ pub struct PathResult {
     pub truncated: bool,
 }
 
+/// Enumerate simple paths between `from` and any node matching `to_pattern`.
+///
+/// Spine edges (`implements`, `verifies`, `refines`) are treated as
+/// **undirected** for pathfinding: the adjacency list inserts both
+/// `(src -> dst)` and `(dst -> src)`. This is deliberate so callers can
+/// query for paths regardless of which end they're starting from; the
+/// existing test suite (e.g. `query_test.rs`) relies on this behavior.
 pub fn paths(
     store: &Store,
     from: &str,

@@ -40,7 +40,7 @@ fn show_uses_arrows_to_left_of_verb() {
 fn path_lists_node_sequences() {
     let r = PathResult { paths: vec![vec!["A".into(), "B".into(), "C".into()]], truncated: false };
     let s = render_path(&r);
-    assert!(s.contains("A -- B -- C"));
+    assert!(s.contains("A > B > C"));
 }
 
 #[test]

@@ -48,7 +48,9 @@ pub fn render_path(r: &PathResult) -> String {
     if r.paths.is_empty() { out.push_str("paths: (none)\n"); return out; }
     out.push_str("paths:\n");
     for (i, p) in r.paths.iter().enumerate() {
-        let _ = writeln!(out, "  {}. {}", i + 1, p.join(" -- "));
+        // Use " > " (ASCII per REQ-024) so the separator doesn't collide
+        // with " -- " used between issue code and message in render_check.
+        let _ = writeln!(out, "  {}. {}", i + 1, p.join(" > "));
     }
     if r.truncated { out.push_str("(more paths omitted; pass --all)\n"); }
     out

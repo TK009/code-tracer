@@ -74,6 +74,17 @@ impl From<OutputFormat> for Format {
 #[derive(Clone, Copy, Debug, ValueEnum)]
 pub enum ExportKind { Json, Dot }
 
+/// The subset of `Command` variants that go through the scan-then-query
+/// pipeline. Splitting this out lets the inner `match` be exhaustive
+/// without an `unreachable!` arm for Init/ForceRescan.
+enum ScanCommand {
+    Check { fail_on_warnings: bool, show_skipped: bool },
+    Show { id: String },
+    Path { from: String, to: String, max_depth: usize, all: bool },
+    Orphans { kind: Option<String>, without: Option<String>, unreferenced: bool },
+    Export { kind: ExportKind },
+}
+
 // The literal strings below are built at runtime so the source does not
 // contain `REQ-<tail>` tokens; otherwise `trace check` on this repo would
 // flag its own CLI strings as DANGLING_REF references. The user-visible
@@ -187,11 +198,29 @@ fn run_inner(cli: Cli) -> Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Some(cmd) => {
+            // Narrow the enum so the compiler enforces exhaustiveness over
+            // exactly the variants that take the scan-then-query path.
+            let scan_cmd = match cmd {
+                Command::Init | Command::ForceRescan => {
+                    // Both variants are dispatched in earlier arms; this is
+                    // dead code at runtime and only exists so the outer
+                    // `match` is exhaustive.
+                    unreachable!("Init/ForceRescan are handled in their own arms above")
+                }
+                Command::Check { fail_on_warnings, show_skipped } =>
+                    ScanCommand::Check { fail_on_warnings, show_skipped },
+                Command::Show { id } => ScanCommand::Show { id },
+                Command::Path { from, to, max_depth, all } =>
+                    ScanCommand::Path { from, to, max_depth, all },
+                Command::Orphans { kind, without, unreferenced } =>
+                    ScanCommand::Orphans { kind, without, unreferenced },
+                Command::Export { kind } => ScanCommand::Export { kind },
+            };
             let quiet = cli.quiet;
             let mut store = Store::open(&cache_path(&root))?;
             let stats = scan(&root, &mut store, &cfg)?;
-            let result = match cmd {
-                Command::Check { fail_on_warnings, show_skipped } => {
+            let result = match scan_cmd {
+                ScanCommand::Check { fail_on_warnings, show_skipped } => {
                     let mut issues = check(&store, &cfg)?;
                     if !show_skipped {
                         issues.retain(|i| !matches!(i.code.as_str(),
@@ -208,7 +237,7 @@ fn run_inner(cli: Cli) -> Result<ExitCode> {
                     summary_if_needed(quiet, &store, &cfg, stats.scanned, &issues, format)?;
                     Ok::<_, anyhow::Error>(code)
                 }
-                Command::Show { id } => {
+                ScanCommand::Show { id } => {
                     let r = show(&store, &id)?;
                     match r {
                         None => {
@@ -227,7 +256,7 @@ fn run_inner(cli: Cli) -> Result<ExitCode> {
                         }
                     }
                 }
-                Command::Path { from, to, max_depth, all } => {
+                ScanCommand::Path { from, to, max_depth, all } => {
                     let cap = if all { None } else { Some(crate::query::path::DEFAULT_PRINT_CAP) };
                     let r = paths(&store, &from, &to, max_depth, cap)?;
                     let out = match format {
@@ -239,7 +268,7 @@ fn run_inner(cli: Cli) -> Result<ExitCode> {
                     summary_if_needed(quiet, &store, &cfg, stats.scanned, &issues, format)?;
                     Ok(ExitCode::SUCCESS)
                 }
-                Command::Orphans { kind, without, unreferenced } => {
+                ScanCommand::Orphans { kind, without, unreferenced } => {
                     let r = orphans(&store, &OrphansArgs {
                         kind: kind.as_deref(), without: without.as_deref(), unreferenced
                     })?;
@@ -252,7 +281,7 @@ fn run_inner(cli: Cli) -> Result<ExitCode> {
                     summary_if_needed(quiet, &store, &cfg, stats.scanned, &issues, format)?;
                     Ok(ExitCode::SUCCESS)
                 }
-                Command::Export { kind } => {
+                ScanCommand::Export { kind } => {
                     let out = match kind {
                         ExportKind::Json => export_json(&store)?,
                         ExportKind::Dot => export_dot(&store)?,
@@ -260,9 +289,6 @@ fn run_inner(cli: Cli) -> Result<ExitCode> {
                     print!("{out}");
                     Ok(ExitCode::SUCCESS)
                 }
-                Command::Init | Command::ForceRescan => unreachable!(
-                    "handled in outer match before the per-cmd scan"
-                ),
             }?;
             Ok(result)
         }
@@ -280,7 +306,9 @@ fn summary_if_needed(quiet: bool, store: &Store, _cfg: &Config, scanned: usize, 
 fn print_help() {
     use clap::CommandFactory;
     let mut cmd = Cli::command();
-    let _ = cmd.print_help();
+    if let Err(e) = cmd.print_help() {
+        eprintln!("trace: failed to print help: {e}");
+    }
     println!();
 }
 

@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 fn heading_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"^(#+)\s+([A-Za-z][A-Za-z0-9_]*)-(\S+?)(?:\s*[:\u{2014}\u{2013}\-]\s*(.*))?\s*$").unwrap()
+        Regex::new(r"^(#+)\s+([A-Za-z][A-Za-z0-9_]*)-([A-Za-z0-9_]\S*?)(?:\s*[:\u{2014}\u{2013}\-]\s*(.*))?\s*$").unwrap()
     })
 }
 
