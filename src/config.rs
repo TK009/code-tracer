@@ -69,6 +69,7 @@ pub struct IdsConfig {
     pub prefixes: BTreeMap<String, String>,
 }
 
+// implements REQ-003
 fn default_prefixes() -> BTreeMap<String, String> {
     let mut m = BTreeMap::new();
     m.insert("REQ".into(), "requirement".into());
@@ -108,6 +109,7 @@ pub struct CommentsConfig {
     pub by_ext: BTreeMap<String, CommentSyntax>,
 }
 
+// implements REQ-008
 fn default_comments() -> BTreeMap<String, CommentSyntax> {
     let line_slash = CommentSyntax { line: Some("//".into()), block: Some(("/*".into(), "*/".into())) };
     let line_hash = CommentSyntax { line: Some("#".into()), block: None };
@@ -166,6 +168,7 @@ impl Config {
         Ok(())
     }
 
+    // implements REQ-022
     pub fn load_or_default(path: &Path) -> Result<Self> {
         if path.exists() { Self::load(path) } else { Ok(Self::default()) }
     }

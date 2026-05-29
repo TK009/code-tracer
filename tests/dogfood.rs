@@ -39,6 +39,7 @@ fn prd_body_prose_produces_refers_to_edges() {
         "UNKNOWN_VERB should not fire on PRD prose: {bad:?}");
 }
 
+// verifies REQ-029
 #[test]
 fn scan_self_repo_materializes_all_thirty_requirements() {
     // I7: Run the full scan pipeline against this very repository to catch

@@ -4,6 +4,7 @@ fn fp(path: &str) -> FileFingerprint {
     FileFingerprint { path: path.into(), size: 1, mtime: 1, hash: "h".into() }
 }
 
+// verifies REQ-011
 #[test]
 fn open_in_memory_sets_schema_version() {
     let s = Store::open_in_memory().unwrap();
@@ -32,6 +33,7 @@ fn replace_file_inserts_nodes_edges_issues() {
     assert_eq!(s.get_node("REQ-1").unwrap().unwrap().kind, "requirement");
 }
 
+// verifies REQ-012
 #[test]
 fn replace_file_is_idempotent_and_cascades() {
     let mut s = Store::open_in_memory().unwrap();

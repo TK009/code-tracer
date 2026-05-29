@@ -22,6 +22,7 @@ pub struct ScanStats {
 // invalidate any file whose edges reference a changed file. See the
 // `#[ignore]`d test `git_fast_path_re_resolves_stale_line_form` in
 // tests/scan_test.rs documenting the failing scenario.
+// implements REQ-001
 pub fn scan(root: &Path, store: &mut Store, cfg: &Config) -> Result<ScanStats> {
     let cfg_hash = cfg.hash();
     let prior_cfg = store.get_meta("config_hash")?;
@@ -151,6 +152,7 @@ pub fn force_rescan(root: &Path, store: &mut Store, cfg: &Config) -> Result<Scan
     scan(root, store, cfg)
 }
 
+// implements REQ-028
 pub fn cache_path(root: &Path) -> PathBuf {
     root.join(".trace/cache.db")
 }

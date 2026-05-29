@@ -19,6 +19,7 @@ pub struct PathResult {
 /// `(src -> dst)` and `(dst -> src)`. This is deliberate so callers can
 /// query for paths regardless of which end they're starting from; the
 /// existing test suite (e.g. `query_test.rs`) relies on this behavior.
+// implements REQ-019
 pub fn paths(
     store: &Store,
     from: &str,

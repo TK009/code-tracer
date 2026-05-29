@@ -103,6 +103,7 @@ fn starter_toml() -> String {
     )
 }
 
+// implements REQ-026
 fn onboarding() -> String {
     let req = "REQ";
     format!(
@@ -141,6 +142,7 @@ where
     }
 }
 
+// implements REQ-015
 fn run_inner(cli: Cli) -> Result<ExitCode> {
     let root = std::env::current_dir()?;
     let format: Format = cli.format.into();

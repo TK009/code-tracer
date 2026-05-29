@@ -29,6 +29,7 @@ pub fn walk(root: &Path, cfg: &Config) -> Result<Vec<PathBuf>> {
 
 use git2::Repository;
 
+// implements REQ-014
 pub fn git_changed_files(root: &Path, since: &str) -> Option<Vec<PathBuf>> {
     let repo = Repository::discover(root).ok()?;
     let head = repo.head().ok()?.peel_to_commit().ok()?;

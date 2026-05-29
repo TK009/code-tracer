@@ -2,6 +2,7 @@ use crate::query::{OrphansResult, PathResult, ShowResult};
 use crate::store::Issue;
 use std::fmt::Write;
 
+// implements REQ-024
 pub fn render_check(issues: &[Issue]) -> String {
     let mut out = String::new();
     if issues.is_empty() {

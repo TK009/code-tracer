@@ -26,6 +26,7 @@ pub enum Decision {
     Changed(FileFingerprint),
 }
 
+// implements REQ-013
 pub fn decide(prior: Option<&FileFingerprint>, current_full: FileFingerprint) -> Decision {
     match prior {
         Some(p) if p.size == current_full.size && p.mtime == current_full.mtime && p.hash == current_full.hash => Decision::Unchanged,

@@ -16,6 +16,8 @@ fn well_formed_tail(tail: &str) -> bool {
     !tail.is_empty() && tail.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+// implements REQ-002
+// implements REQ-004
 pub fn parse_headings(path: &str, text: &str, cfg: &Config, out: &mut Contributions) {
     let re = heading_re();
     let mut seen: HashSet<String> = HashSet::new();

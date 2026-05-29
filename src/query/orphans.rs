@@ -16,6 +16,8 @@ pub struct OrphansResult {
     pub orphans: Vec<Node>,
 }
 
+// implements REQ-018
+// implements REQ-030
 pub fn orphans(store: &Store, args: &OrphansArgs<'_>) -> Result<OrphansResult> {
     let nodes = store.all_nodes()?;
     let edges = store.all_edges()?;

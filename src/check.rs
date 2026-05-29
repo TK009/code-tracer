@@ -5,6 +5,8 @@ use std::collections::{HashMap, HashSet};
 
 pub const SPINE_VERBS: &[&str] = &["implements", "verifies", "refines"];
 
+// implements REQ-016
+// implements REQ-017
 pub fn check(store: &Store, cfg: &Config) -> Result<Vec<Issue>> {
     let mut out = store.all_issues()?;
     out.extend(dangling_refs(store)?);
@@ -35,6 +37,7 @@ fn dangling_refs(store: &Store) -> Result<Vec<Issue>> {
     Ok(out)
 }
 
+// implements REQ-021
 fn type_mismatches(store: &Store) -> Result<Vec<Issue>> {
     let kinds: HashMap<String, String> = store.all_nodes()?.into_iter()
         .map(|n| (n.id, n.kind)).collect();
@@ -67,6 +70,7 @@ fn type_mismatches(store: &Store) -> Result<Vec<Issue>> {
     Ok(out)
 }
 
+// implements REQ-020
 fn refines_cycles(store: &Store) -> Result<Vec<Issue>> {
     let mut adj: HashMap<String, Vec<String>> = HashMap::new();
     for e in store.all_edges()? {
@@ -200,6 +204,7 @@ fn orphan_warnings(store: &Store) -> Result<Vec<Issue>> {
     Ok(out)
 }
 
+// implements REQ-023
 fn apply_promotions(issues: &mut [Issue], cfg: &Config) {
     for issue in issues.iter_mut() {
         if let Some(v) = cfg.check.promote.get(&issue.code) {

@@ -41,6 +41,7 @@ fn show_returns_incoming_and_outgoing() {
     assert_eq!(r.outgoing.len(), 0);
 }
 
+// verifies REQ-019
 #[test]
 fn path_finds_simple_chain() {
     let mut s = Store::open_in_memory().unwrap();
@@ -66,6 +67,7 @@ fn path_wildcard_destination() {
     assert!(!r.paths.is_empty());
 }
 
+// verifies REQ-018
 #[test]
 fn default_orphans_flags_unverified_requirement() {
     let mut s = Store::open_in_memory().unwrap();
@@ -97,6 +99,7 @@ fn path_dedupes_node_sequences_when_duplicate_edges_exist() {
     assert_eq!(r.paths.len(), 1, "duplicate edges must not duplicate node-sequence paths: {:?}", r.paths);
 }
 
+// verifies REQ-030
 #[test]
 fn orphans_default_agrees_with_check_orphan_warnings() {
     use trace::check::check;

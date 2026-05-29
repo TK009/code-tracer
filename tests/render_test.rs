@@ -49,6 +49,7 @@ fn orphans_handles_empty() {
     assert!(s.contains("(none)"));
 }
 
+// verifies REQ-024
 #[test]
 fn human_output_is_ascii_only() {
     let r = OrphansResult { orphans: vec![] };

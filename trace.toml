@@ -1,0 +1,13 @@
+[scan]
+include = ["**/*"]
+exclude = [
+    "target/**",
+    ".trace/**",
+    ".git/**",
+    ".hg/**",
+    ".svn/**",
+    "docs/superpowers/plans/**",
+]
+
+[tree_sitter]
+enable = true

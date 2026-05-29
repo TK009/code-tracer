@@ -17,6 +17,7 @@ fn store_with(file: &str, lines: &[(i64, &str)]) -> Store {
     s
 }
 
+// verifies REQ-009
 #[test]
 fn unique_match_resolves() {
     let s = store_with("src/lib.rs", &[(10, "fn foo() {}"), (20, "fn bar() {}")]);

@@ -51,6 +51,7 @@ pub enum VerbSource {
 /// Resolve a verb given an optional explicit verb token and the context.
 /// Returns (verb, source). `explicit` is `Some` only when the caller has
 /// already confirmed it's a known verb (see `parse_mentions`).
+// implements REQ-007
 pub fn resolve_verb(
     explicit: Option<&str>,
     in_markdown_body: bool,

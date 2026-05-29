@@ -16,6 +16,7 @@ fn req(id: &str) -> Node {
         def_file: "docs/PRD.md".into(), def_line: 1, heading_level: Some(3) }
 }
 
+// verifies REQ-017
 #[test]
 fn dangling_ref_when_edge_points_to_missing_node() {
     let mut s = Store::open_in_memory().unwrap();
@@ -30,6 +31,7 @@ fn dangling_ref_when_edge_points_to_missing_node() {
     assert!(issues.iter().any(|i| i.code == "DANGLING_REF"));
 }
 
+// verifies REQ-020
 #[test]
 fn refines_cycle_is_detected() {
     let mut s = Store::open_in_memory().unwrap();
@@ -44,6 +46,7 @@ fn refines_cycle_is_detected() {
     assert!(issues.iter().any(|i| i.code == "REFINES_CYCLE"));
 }
 
+// verifies REQ-021
 #[test]
 fn type_mismatch_when_test_implements_requirement() {
     let mut s = Store::open_in_memory().unwrap();
@@ -74,6 +77,7 @@ fn unverified_with_code_warns() {
     assert_eq!(uw[0].severity, "warn");
 }
 
+// verifies REQ-023
 #[test]
 fn promotion_upgrades_warning_to_error() {
     let mut s = Store::open_in_memory().unwrap();

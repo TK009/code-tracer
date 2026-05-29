@@ -12,6 +12,7 @@ pub enum Resolution {
     NotFound,
 }
 
+// implements REQ-009
 pub fn resolve(store: &Store, file: &str, name: &str) -> Result<Resolution> {
     let pattern = format!(r"\b{}\b", regex::escape(name));
     let re = Regex::new(&pattern)?;

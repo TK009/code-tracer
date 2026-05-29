@@ -4,6 +4,7 @@ use trace::config::Config;
 use trace::scan::scan;
 use trace::store::Store;
 
+// verifies REQ-001
 #[test]
 fn scan_materializes_nodes_from_markdown() {
     let tmp = tempdir().unwrap();
@@ -80,7 +81,7 @@ fn ambiguous_code_ref_emits_ambig_code_ref_issue() {
 #[ignore = "I6: stale resolved edges after target file changes — see TODO in src/scan.rs"]
 #[test]
 fn git_fast_path_re_resolves_stale_line_form() {
-    // Scenario: docs/r.md depends_on code:src/lib.rs:add (a name-form ref
+    // Scenario: docs/r.md depends_on `code:src/lib.rs:add` (a name-form ref
     // that resolves to a concrete line). When src/lib.rs is edited so that
     // `add`'s line number shifts, the cached resolved id `code:src/lib.rs:N`
     // in docs/r.md's edges becomes stale because docs/r.md itself is
@@ -108,6 +109,7 @@ fn git_fast_path_re_resolves_stale_line_form() {
     assert_eq!(resolved.len(), 1, "edge should re-resolve to new line; edges = {:?}", edges);
 }
 
+// verifies REQ-014
 #[test]
 fn scan_in_git_repo_still_finds_initial_files() {
     let tmp = tempdir().unwrap();

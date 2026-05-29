@@ -39,6 +39,7 @@ fn check_promote_rejects_non_error_values() {
     assert!(err.to_string().contains("BAD_CONFIG"), "{err}");
 }
 
+// verifies REQ-022
 #[test]
 fn load_or_default_returns_defaults_when_missing() {
     let cfg = Config::load_or_default(std::path::Path::new("/does/not/exist")).unwrap();
@@ -53,6 +54,7 @@ fn hash_changes_when_config_changes() {
     assert_ne!(a.hash(), b.hash());
 }
 
+// verifies REQ-003
 #[test]
 fn custom_prefix_overrides() {
     let f = write_cfg("[ids.prefixes]\nFR = \"feature_request\"\n");

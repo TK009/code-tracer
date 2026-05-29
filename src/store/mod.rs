@@ -73,6 +73,7 @@ impl Store {
         Ok(Self { conn })
     }
 
+    // implements REQ-012
     pub fn replace_file(&mut self, contribution: FileContribution<'_>) -> Result<()> {
         let tx = self.conn.transaction()?;
         tx.execute("DELETE FROM files WHERE path = ?1", [&contribution.fingerprint.path])?;

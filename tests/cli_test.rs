@@ -3,6 +3,7 @@ use predicates::str::contains;
 use std::fs;
 use tempfile::tempdir;
 
+// verifies REQ-026
 #[test]
 fn bare_trace_in_empty_repo_shows_onboarding() {
     let tmp = tempdir().unwrap();
@@ -40,6 +41,7 @@ fn check_passes_on_clean_repo() {
         .success();
 }
 
+// verifies REQ-016
 #[test]
 fn check_fails_on_dangling_ref() {
     let tmp = tempdir().unwrap();
@@ -67,6 +69,7 @@ fn fail_on_warnings_promotes_unverified_with_code() {
         .failure();
 }
 
+// verifies REQ-025
 #[test]
 fn export_json_emits_graph() {
     let tmp = tempdir().unwrap();

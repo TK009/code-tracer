@@ -14,6 +14,7 @@ fn full_returns_stable_hash() {
     assert_eq!(a.size, 5);
 }
 
+// verifies REQ-013
 #[test]
 fn decide_unchanged_when_prior_matches() {
     let f = FileFingerprint { path: "x".into(), size: 5, mtime: 100, hash: "h".into() };

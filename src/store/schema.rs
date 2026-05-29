@@ -2,6 +2,8 @@ use rusqlite::Connection;
 
 pub const SCHEMA_VERSION: i64 = 1;
 
+// implements REQ-011
+// implements REQ-027
 pub fn init(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(
         "PRAGMA journal_mode=WAL;
