@@ -2,6 +2,7 @@ use std::path::Path;
 use trace::config::Config;
 use trace::parse::parse;
 
+// verifies REQ-002
 #[test]
 fn markdown_heading_defines_requirement() {
     let text = "### REQ-042: My Title\n\nbody\n";
@@ -25,6 +26,7 @@ fn markdown_heading_without_title() {
     assert_eq!(c.nodes[0].title, None);
 }
 
+// verifies REQ-004
 #[test]
 fn lowercase_prefix_is_not_recognized_but_emits_case_mismatch() {
     let text = "# req-1: lowercase\n";
@@ -74,6 +76,7 @@ fn separator_variants_accepted() {
     }
 }
 
+// verifies REQ-005
 #[test]
 fn rust_comment_above_function_defines_code_node_and_implements_edge() {
     let text = "// implements REQ-1\nfn foo() {}\n";
@@ -110,6 +113,7 @@ fn markdown_body_default_verb_is_refers_to() {
     assert_eq!(mentions[0].verb, "refers_to");
 }
 
+// verifies REQ-007
 #[test]
 fn refines_requires_explicit_verb() {
     let cfg = Config::default();
@@ -163,6 +167,7 @@ fn inline_comment_targets_its_own_line() {
     assert_eq!(c.edges[0].src_node, "code:src/lib.rs:1");
 }
 
+// verifies REQ-006
 #[test]
 fn target_line_skips_blank_and_subsequent_comments() {
     let text = "// implements REQ-1\n// another comment\n\nfn foo() {}\n";
@@ -173,6 +178,7 @@ fn target_line_skips_blank_and_subsequent_comments() {
     assert_eq!(c.nodes[0].line_content.as_deref(), Some("fn foo() {}"));
 }
 
+// verifies REQ-008
 #[test]
 fn missing_comment_syntax_warns() {
     let text = "implements REQ-1\nfn foo() {}\n";
@@ -228,4 +234,32 @@ fn duplicate_id_mention_on_same_line_does_not_duplicate_edge() {
     let to_r1: Vec<_> = c.edges.iter().filter(|e| e.dst_node == "REQ-1").collect();
     assert_eq!(to_r1.len(), 1,
         "same id mentioned twice on one line must produce one edge, not two: {to_r1:?}");
+}
+
+// verifies REQ-010
+#[cfg(feature = "tree-sitter")]
+#[test]
+fn tree_sitter_skips_id_inside_string_literal() {
+    let text = "fn main() {\n    let _ = \"// implements REQ-1\";\n    // implements REQ-2\n    let _ = ();\n}\n";
+    let mut cfg = Config::default();
+    cfg.tree_sitter.enable = true;
+    let c = parse(Path::new("src/lib.rs"), text.as_bytes(), &cfg);
+    let to_r1: Vec<_> = c.edges.iter().filter(|e| e.dst_node == "REQ-1").collect();
+    let to_r2: Vec<_> = c.edges.iter().filter(|e| e.dst_node == "REQ-2").collect();
+    assert!(to_r1.is_empty(),
+        "with tree-sitter enabled, REQ-1 inside a string literal must not produce an edge: {to_r1:?}");
+    assert_eq!(to_r2.len(), 1, "real comment REQ-2 must still produce an edge");
+}
+
+#[cfg(feature = "tree-sitter")]
+#[test]
+fn tree_sitter_disabled_still_picks_up_string_literal_id() {
+    // Sanity: confirm the heuristic path DOES pick up the string-literal
+    // mention. This is the false-positive that tree-sitter mode prevents.
+    let text = "fn main() {\n    let _ = \"// implements REQ-1\";\n}\n";
+    let cfg = Config::default();
+    assert!(!cfg.tree_sitter.enable);
+    let c = parse(Path::new("src/lib.rs"), text.as_bytes(), &cfg);
+    let to_r1: Vec<_> = c.edges.iter().filter(|e| e.dst_node == "REQ-1").collect();
+    assert_eq!(to_r1.len(), 1, "heuristic path matches comment-shaped string contents");
 }

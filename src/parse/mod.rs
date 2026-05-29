@@ -1,6 +1,8 @@
 pub mod markdown;
 pub mod comment;
 pub mod verb;
+#[cfg(feature = "tree-sitter")]
+pub mod treesitter;
 
 use crate::config::Config;
 use crate::store::{Edge, Issue, Node};

@@ -32,6 +32,7 @@ fn leading_verb_re() -> &'static Regex {
     })
 }
 
+// implements REQ-005
 pub fn parse_mentions(path: &str, text: &str, ext: &str, cfg: &Config, out: &mut Contributions) {
     let syntax = cfg.comments.by_ext.get(ext).cloned();
     // Defer the MISSING_COMMENT_SYNTAX warning until we know the raw scan
@@ -42,6 +43,8 @@ pub fn parse_mentions(path: &str, text: &str, ext: &str, cfg: &Config, out: &mut
     let lines: Vec<&str> = text.lines().collect();
     let line_kinds = if ext == "md" {
         classify_markdown_lines(&lines)
+    } else if let Some(ts_kinds) = ts_classify_if_enabled(cfg, ext, text) {
+        ts_kinds
     } else {
         classify_lines(&lines, syntax.as_ref())
     };
@@ -222,6 +225,25 @@ enum LineKind {
     Blank,
 }
 
+#[cfg(feature = "tree-sitter")]
+fn ts_classify_if_enabled(cfg: &Config, ext: &str, text: &str) -> Option<Vec<LineKind>> {
+    if !cfg.tree_sitter.enable {
+        return None;
+    }
+    let ts = crate::parse::treesitter::classify(ext, text)?;
+    Some(ts.into_iter().map(|k| match k {
+        crate::parse::treesitter::TsLine::Code => LineKind::Code,
+        crate::parse::treesitter::TsLine::Blank => LineKind::Blank,
+        crate::parse::treesitter::TsLine::CommentOnly(c) => LineKind::CommentOnly(c),
+        crate::parse::treesitter::TsLine::CommentInline(c) => LineKind::CommentInline(c),
+    }).collect())
+}
+
+#[cfg(not(feature = "tree-sitter"))]
+fn ts_classify_if_enabled(_cfg: &Config, _ext: &str, _text: &str) -> Option<Vec<LineKind>> {
+    None
+}
+
 fn classify_lines(lines: &[&str], syntax: Option<&CommentSyntax>) -> Vec<LineKind> {
     let Some(syn) = syntax else {
         return lines.iter().map(|_| LineKind::MarkdownBody).collect();
@@ -303,6 +325,7 @@ fn classify_markdown_lines(lines: &[&str]) -> Vec<LineKind> {
     out
 }
 
+// implements REQ-006
 fn find_target_line(lines: &[&str], kinds: &[LineKind], from: usize) -> usize {
     for i in (from + 1)..lines.len() {
         match kinds[i] {
