@@ -61,3 +61,12 @@ fn custom_prefix_overrides() {
     let cfg = Config::load(f.path()).unwrap();
     assert_eq!(cfg.kind_for_prefix("FR"), Some("feature_request"));
 }
+
+// verifies REQ-031
+#[test]
+fn hyphenated_tail_keeps_default_prefixes_and_changes_the_hash() {
+    let f = write_cfg("[ids]\nhyphenated_tail = true\n");
+    let cfg = Config::load(f.path()).unwrap();
+    assert_eq!(cfg.kind_for_prefix("REQ"), Some("requirement"));
+    assert_ne!(cfg.hash(), Config::default().hash(), "switching the id grammar must force a rescan");
+}

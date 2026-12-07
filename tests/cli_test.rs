@@ -151,3 +151,31 @@ fn removing_one_definition_clears_dup_def_on_next_check() {
     assert!(!s.contains("DUP_DEF"), "stdout = {s}");
     assert!(s.contains("DANGLING_REF"), "stdout = {s}");
 }
+
+// verifies REQ-031
+#[test]
+fn hyphenated_ids_resolve_end_to_end_when_enabled() {
+    let tmp = tempdir().unwrap();
+    let root = tmp.path();
+    fs::create_dir_all(root.join("docs")).unwrap();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::create_dir_all(root.join("tests")).unwrap();
+    fs::write(root.join("trace.toml"), "[ids]\nhyphenated_tail = true\n").unwrap();
+    fs::write(root.join("docs/MAP.md"),
+        "## REQ-app-MAP-260: Map\n\n### REQ-app-MAP-260-11: Sub rule\n").unwrap();
+    fs::write(root.join("src/map.ts"), "// implements REQ-app-MAP-260-11\nexport const m = 1;\n").unwrap();
+    fs::write(root.join("tests/map.test.ts"), "// verifies REQ-app-MAP-260-11\ntest('m', () => {});\n").unwrap();
+    Command::cargo_bin("trace").unwrap()
+        .args(["check", "--quiet"])
+        .current_dir(root)
+        .assert()
+        .success()
+        .stdout("issues: (none)\n");
+    Command::cargo_bin("trace").unwrap()
+        .args(["show", "REQ-app-MAP-260-11", "--quiet"])
+        .current_dir(root)
+        .assert()
+        .success()
+        .stdout(contains("  implements <- code:src/map.ts:2 src/map.ts:1\n"))
+        .stdout(contains("  verifies <- test:tests/map.test.ts:2 tests/map.test.ts:1\n"));
+}
