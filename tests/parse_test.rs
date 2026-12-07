@@ -55,14 +55,13 @@ fn malformed_id_emits_unsupported_id() {
 }
 
 #[test]
-fn duplicate_definition_emits_dup_def() {
+fn duplicate_definition_keeps_both_definitions_for_check() {
     let text = "# REQ-1: first\n## REQ-1: second\n";
     let cfg = Config::default();
     let c = parse(Path::new("a.md"), text.as_bytes(), &cfg);
-    assert_eq!(c.nodes.len(), 1, "first definition wins, second becomes an issue");
-    assert_eq!(c.issues.len(), 1);
-    assert_eq!(c.issues[0].code, "DUP_DEF");
-    assert_eq!(c.issues[0].line, Some(2));
+    let defs: Vec<(&str, i64)> = c.nodes.iter().map(|n| (n.id.as_str(), n.def_line)).collect();
+    assert_eq!(defs, vec![("REQ-1", 1), ("REQ-1", 2)]);
+    assert!(c.issues.is_empty(), "{:?}", c.issues);
 }
 
 #[test]

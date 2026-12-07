@@ -77,3 +77,23 @@ fn delete_file_cascades_to_nodes_edges_issues() {
     assert!(s.all_edges().unwrap().is_empty());
     assert!(s.all_issues().unwrap().is_empty());
 }
+
+#[test]
+fn cache_from_another_schema_version_is_rebuilt_on_open() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join(".trace/cache.db");
+    {
+        let mut s = Store::open(&db).unwrap();
+        let nodes = vec![Node {
+            id: "REQ-1".into(), kind: "requirement".into(), title: None,
+            line_content: None, def_file: "a.md".into(), def_line: 1, heading_level: Some(1),
+        }];
+        s.replace_file(FileContribution { fingerprint: &fp("a.md"), nodes: &nodes, edges: &[], issues: &[] }).unwrap();
+        s.set_meta("schema_version", "0").unwrap();
+        s.set_meta("config_hash", "stale").unwrap();
+    }
+    let s = Store::open(&db).unwrap();
+    assert!(s.all_nodes().unwrap().is_empty());
+    assert_eq!(s.get_meta("config_hash").unwrap(), None);
+    assert_eq!(s.get_meta("schema_version").unwrap(), Some(SCHEMA_VERSION.to_string()));
+}
