@@ -13,7 +13,8 @@ See [`docs/PRD.md`](docs/PRD.md) for the full specification (30 requirements).
 - **Code and test links are comments.** `// implements REQ-042` in a
   source file and `// verifies REQ-042` in a test file form the spine.
 - **`trace check`** is a CI gate. It exits non-zero on any
-  `DANGLING_REF`, `TYPE_MISMATCH`, `REFINES_CYCLE`, etc.
+  `DANGLING_REF`, `DUP_DEF` (one id defined by two headings, anywhere in
+  the repo), `TYPE_MISMATCH`, `REFINES_CYCLE`, etc.
 - **`trace orphans`** is the auditor view. Requirements with implementing
   code but no verifying test surface as `UNVERIFIED_WITH_CODE`.
 

@@ -2,7 +2,6 @@ use crate::config::Config;
 use crate::parse::Contributions;
 use crate::store::{Issue, Node};
 use regex::Regex;
-use std::collections::HashSet;
 use std::sync::OnceLock;
 
 fn heading_re() -> &'static Regex {
@@ -20,7 +19,6 @@ fn well_formed_tail(tail: &str) -> bool {
 // implements REQ-004
 pub fn parse_headings(path: &str, text: &str, cfg: &Config, out: &mut Contributions) {
     let re = heading_re();
-    let mut seen: HashSet<String> = HashSet::new();
     for (idx, line) in text.lines().enumerate() {
         let line_no = (idx + 1) as i64;
         let Some(cap) = re.captures(line) else { continue };
@@ -62,19 +60,8 @@ pub fn parse_headings(path: &str, text: &str, cfg: &Config, out: &mut Contributi
             continue;
         };
 
-        let id = format!("{prefix}-{id_tail}");
-        if !seen.insert(id.clone()) {
-            out.issues.push(Issue {
-                code: "DUP_DEF".into(),
-                severity: "error".into(),
-                file: path.into(),
-                line: Some(line_no),
-                message: format!("duplicate definition of {id}"),
-            });
-            continue;
-        }
         out.nodes.push(Node {
-            id,
+            id: format!("{prefix}-{id_tail}"),
             kind: kind.to_string(),
             title,
             line_content: None,
