@@ -373,6 +373,19 @@ node. Per-node "show me the verification chain for REQ-N" is the job of
 definitions, cycles) belong to `trace check`. The flag-driven `orphans`
 modes (`--kind`, `--without`, `--unreferenced`) are unchanged.
 
+### REQ-031: Opt-in hyphenated id tails
+
+By default the id tail after the prefix is one word of `[A-Za-z0-9_]`,
+so `REQ-1-x` reads as `REQ-1`. With `[ids] hyphenated_tail = true` the
+tail is one or more such words joined by single hyphens, and
+`REQ-app-MAP-260-11` is one id in headings and in mentions. Punctuation
+after the id, a trailing hyphen included, is not part of it, and neither
+is a parenthesised suffix such as `(c)`. In a heading a hyphen separates
+the title only after whitespace (`### REQ-app-MAP-260 - Title`); `:` and
+the dashes `—` and `–` separate it as before. A range written with a
+hyphen (`REQ-app-MAP-260-270`) reads as one id, so prose writes ranges
+with an en dash or as a list.
+
 ## Implementation Decisions
 
 **Language and distribution.** Rust, distributed as a single static binary.

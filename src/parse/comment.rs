@@ -2,18 +2,12 @@ use crate::config::{CommentSyntax, Config};
 use crate::parse::verb::{
     classify_with, requires_explicit, resolve_verb, Classification, ClassificationContext,
 };
+use crate::parse::ids::IdSyntax;
 use crate::parse::Contributions;
 use crate::store::{Edge, Issue, Node};
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::OnceLock;
-
-fn id_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"\b(?P<id>[A-Z][A-Z0-9_]*-[A-Za-z0-9_]+)\b").unwrap()
-    })
-}
 
 fn code_ref_with_verb_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
@@ -22,13 +16,6 @@ fn code_ref_with_verb_re() -> &'static Regex {
         // verb/id. This prevents matches inside URLs like
         // `https://example.com/test:foo:bar`.
         Regex::new(r"(?:^|[\s,(\[])(?:(?P<verb>[a-z_]+)\s+)?(?P<id>(?:code|test):[^\s:]+:[A-Za-z_][A-Za-z0-9_]*)").unwrap()
-    })
-}
-
-fn leading_verb_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"^\s*(?P<verb>[a-z_]+)\s+(?P<id>[A-Z][A-Z0-9_]*-[A-Za-z0-9_]+)\b").unwrap()
     })
 }
 
@@ -50,6 +37,7 @@ pub fn parse_mentions(path: &str, text: &str, ext: &str, cfg: &Config, out: &mut
     };
     let ctx = ClassificationContext::new(cfg);
     let classification = classify_with(path, &ctx);
+    let ids = IdSyntax::for_config(cfg);
     let mut seen_node_ids: HashSet<String> = HashSet::new();
     let mut seen_edges: HashSet<(String, String, String, i64)> = HashSet::new();
 
@@ -66,7 +54,7 @@ pub fn parse_mentions(path: &str, text: &str, ext: &str, cfg: &Config, out: &mut
             LineKind::MarkdownBody => (raw_line, raw_line),
         };
 
-        let leading = leading_verb_re().captures(leading_verb_text);
+        let leading = ids.leading_verb.captures(leading_verb_text);
         let leading_id: Option<&str> = leading.as_ref().and_then(|c| c.name("id")).map(|m| m.as_str());
         let mut leading_verb: Option<&str> = leading.as_ref().and_then(|c| c.name("verb")).map(|m| m.as_str());
 
@@ -89,7 +77,7 @@ pub fn parse_mentions(path: &str, text: &str, ext: &str, cfg: &Config, out: &mut
             }
         }
 
-        for cap in id_re().captures_iter(scan_text) {
+        for cap in ids.mention.captures_iter(scan_text) {
             let id = cap.name("id").unwrap().as_str();
             let prefix = id.split('-').next().unwrap();
             if cfg.kind_for_prefix(prefix).is_none() {
