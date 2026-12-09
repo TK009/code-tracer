@@ -4,7 +4,7 @@ A compact CLI traceability tool that derives a graph from markdown
 requirements and code/test comments, caches it in SQLite, and answers
 auditor-shaped questions.
 
-See [`docs/PRD.md`](docs/PRD.md) for the full specification (30 requirements).
+See [`docs/PRD.md`](docs/PRD.md) for the full specification (31 requirements).
 
 ## What it does
 
@@ -13,7 +13,8 @@ See [`docs/PRD.md`](docs/PRD.md) for the full specification (30 requirements).
 - **Code and test links are comments.** `// implements REQ-042` in a
   source file and `// verifies REQ-042` in a test file form the spine.
 - **`trace check`** is a CI gate. It exits non-zero on any
-  `DANGLING_REF`, `TYPE_MISMATCH`, `REFINES_CYCLE`, etc.
+  `DANGLING_REF`, `DUP_DEF` (one id defined by two headings, anywhere in
+  the repo), `TYPE_MISMATCH`, `REFINES_CYCLE`, etc.
 - **`trace orphans`** is the auditor view. Requirements with implementing
   code but no verifying test surface as `UNVERIFIED_WITH_CODE`.
 
@@ -68,6 +69,9 @@ Common knobs:
 include = ["**/*"]
 exclude = ["target/**", "node_modules/**"]
 
+[ids]
+hyphenated_tail = false   # true: REQ-app-MAP-260-11 is one id
+
 [ids.prefixes]
 REQ = "requirement"
 DES = "design"
@@ -80,11 +84,22 @@ promote = { UNVERIFIED_WITH_CODE = "error" }
 enable = true   # requires the `tree-sitter` Cargo feature
 ```
 
+An id is an uppercase prefix from `[ids.prefixes]`, a hyphen, and a
+tail of `[A-Za-z0-9_]`: `REQ-042`, `REQ-PFT_1_3`. The id ends at the
+first other character, so `REQ-PFT_1_3(c)` cites `REQ-PFT_1_3` and
+`REQ-app-MAP-260` reads as `REQ-app`. Projects whose ids have more
+hyphen-joined words set `hyphenated_tail = true`; then
+`REQ-app-MAP-260-11` is one id, trailing punctuation and `(c)` suffixes
+still end it, and a heading title after a hyphen needs a space before
+the hyphen (`### REQ-app-MAP-260 - Title`). A hyphenated range such as
+`REQ-app-MAP-260-270` then reads as one id; write ranges with an en
+dash or as a list.
+
 ## Status
 
 Self-hosting: this repo's own `trace.toml` enables tree-sitter and
 `trace check` passes with 0 errors. See `docs/PRD.md` for the spec
-mapped to 30 requirements.
+mapped to 31 requirements.
 
 ## License
 

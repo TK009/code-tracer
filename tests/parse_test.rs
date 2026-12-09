@@ -55,14 +55,13 @@ fn malformed_id_emits_unsupported_id() {
 }
 
 #[test]
-fn duplicate_definition_emits_dup_def() {
+fn duplicate_definition_keeps_both_definitions_for_check() {
     let text = "# REQ-1: first\n## REQ-1: second\n";
     let cfg = Config::default();
     let c = parse(Path::new("a.md"), text.as_bytes(), &cfg);
-    assert_eq!(c.nodes.len(), 1, "first definition wins, second becomes an issue");
-    assert_eq!(c.issues.len(), 1);
-    assert_eq!(c.issues[0].code, "DUP_DEF");
-    assert_eq!(c.issues[0].line, Some(2));
+    let defs: Vec<(&str, i64)> = c.nodes.iter().map(|n| (n.id.as_str(), n.def_line)).collect();
+    assert_eq!(defs, vec![("REQ-1", 1), ("REQ-1", 2)]);
+    assert!(c.issues.is_empty(), "{:?}", c.issues);
 }
 
 #[test]
@@ -262,4 +261,80 @@ fn tree_sitter_disabled_still_picks_up_string_literal_id() {
     let c = parse(Path::new("src/lib.rs"), text.as_bytes(), &cfg);
     let to_r1: Vec<_> = c.edges.iter().filter(|e| e.dst_node == "REQ-1").collect();
     assert_eq!(to_r1.len(), 1, "heuristic path matches comment-shaped string contents");
+}
+
+fn hyphenated_tail_config() -> Config {
+    toml::from_str("[ids]\nhyphenated_tail = true\n").unwrap()
+}
+
+fn edge_targets(c: &trace::parse::Contributions) -> Vec<(&str, &str)> {
+    c.edges.iter().map(|e| (e.dst_node.as_str(), e.verb.as_str())).collect()
+}
+
+// verifies REQ-031
+#[test]
+fn hyphenated_tail_headings_define_the_whole_id() {
+    let text = "## REQ-app-OCCUPANCY-020: Live map\n\
+                ### REQ-app-OCCUPANCY-020-11: One sensor kind per zone\n\
+                ### REQ-app-MAP-260 - Spaced hyphen title\n\
+                ### REQ-app-MAP-270 \u{2014} Dash title\n\
+                ### REQ-PFT_1_3: Underscore id\n";
+    let c = parse(Path::new("docs/OCCUPANCY.md"), text.as_bytes(), &hyphenated_tail_config());
+    let defs: Vec<(&str, Option<&str>)> =
+        c.nodes.iter().map(|n| (n.id.as_str(), n.title.as_deref())).collect();
+    assert_eq!(defs, vec![
+        ("REQ-app-OCCUPANCY-020", Some("Live map")),
+        ("REQ-app-OCCUPANCY-020-11", Some("One sensor kind per zone")),
+        ("REQ-app-MAP-260", Some("Spaced hyphen title")),
+        ("REQ-app-MAP-270", Some("Dash title")),
+        ("REQ-PFT_1_3", Some("Underscore id")),
+    ]);
+    assert!(c.issues.is_empty(), "{:?}", c.issues);
+}
+
+// verifies REQ-031
+#[test]
+fn hyphenated_tail_mentions_stop_at_punctuation_and_rule_letters() {
+    let text = "See REQ-app-MAP-260. Then REQ-app-MAP-270-, REQ-app-OCCUPANCY-020-11 and REQ-PFT_1_3(c).\n\
+                Rules REQ-OUTDOOR_3(a,b,c); range REQ-app-UI-180\u{2013}190 (REQ-app-UI-190-07).\n";
+    let c = parse(Path::new("docs/notes.md"), text.as_bytes(), &hyphenated_tail_config());
+    assert_eq!(edge_targets(&c), vec![
+        ("REQ-app-MAP-260", "refers_to"),
+        ("REQ-app-MAP-270", "refers_to"),
+        ("REQ-app-OCCUPANCY-020-11", "refers_to"),
+        ("REQ-PFT_1_3", "refers_to"),
+        ("REQ-OUTDOOR_3", "refers_to"),
+        ("REQ-app-UI-180", "refers_to"),
+        ("REQ-app-UI-190-07", "refers_to"),
+    ]);
+}
+
+// verifies REQ-031
+#[test]
+fn hyphenated_tail_explicit_verb_binds_to_the_whole_id() {
+    let text = "// refines REQ-app-MAP-260-11 with REQ-app-MAP-270\nconst x = 1;\n";
+    let c = parse(Path::new("src/map.ts"), text.as_bytes(), &hyphenated_tail_config());
+    assert_eq!(edge_targets(&c), vec![
+        ("REQ-app-MAP-260-11", "refines"),
+        ("REQ-app-MAP-270", "implements"),
+    ]);
+}
+
+// verifies REQ-031
+#[test]
+fn hyphenated_tail_rejects_empty_segments_in_headings() {
+    let c = parse(Path::new("a.md"), "# REQ-app--MAP: x\n".as_bytes(), &hyphenated_tail_config());
+    assert!(c.nodes.is_empty(), "{:?}", c.nodes);
+    let codes: Vec<&str> = c.issues.iter().map(|i| i.code.as_str()).collect();
+    assert_eq!(codes, vec!["UNSUPPORTED_ID"]);
+}
+
+#[test]
+fn default_tail_stops_at_the_first_hyphen() {
+    let cfg = Config::default();
+    let heading = parse(Path::new("a.md"), "# REQ-1-Title\n".as_bytes(), &cfg);
+    assert_eq!(heading.nodes[0].id, "REQ-1");
+    assert_eq!(heading.nodes[0].title.as_deref(), Some("Title"));
+    let prose = parse(Path::new("docs/notes.md"), "See REQ-app-MAP-260.\n".as_bytes(), &cfg);
+    assert_eq!(edge_targets(&prose), vec![("REQ-app", "refers_to")]);
 }

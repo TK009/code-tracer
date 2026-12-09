@@ -147,7 +147,7 @@ impl Store {
         Ok(self.conn
             .query_row(
                 "SELECT id, kind, title, line_content, def_file, def_line, heading_level
-                 FROM nodes WHERE id = ?1",
+                 FROM nodes WHERE id = ?1 ORDER BY def_file, def_line LIMIT 1",
                 [id],
                 |row| Ok(Node {
                     id: row.get(0)?,

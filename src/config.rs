@@ -65,6 +65,10 @@ impl Default for ClassifyConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct IdsConfig {
+    /// Let the tail after the prefix hold more hyphen-joined words, as in
+    /// `app-MAP-260-11`. Off by default: the tail ends at its first hyphen.
+    #[serde(default)]
+    pub hyphenated_tail: bool,
     #[serde(default = "default_prefixes")]
     pub prefixes: BTreeMap<String, String>,
 }
@@ -79,7 +83,7 @@ fn default_prefixes() -> BTreeMap<String, String> {
 }
 
 impl Default for IdsConfig {
-    fn default() -> Self { Self { prefixes: default_prefixes() } }
+    fn default() -> Self { Self { hyphenated_tail: false, prefixes: default_prefixes() } }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

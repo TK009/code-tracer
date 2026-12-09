@@ -1,6 +1,6 @@
 use trace::check::check;
 use trace::config::Config;
-use trace::store::{Edge, FileContribution, FileFingerprint, Node, Store};
+use trace::store::{Edge, FileContribution, FileFingerprint, Issue, Node, Store};
 
 fn empty_fp(p: &str) -> FileFingerprint {
     FileFingerprint { path: p.into(), size: 1, mtime: 1, hash: "h".into() }
@@ -164,4 +164,38 @@ fn self_loop_refines_is_a_cycle() {
             verb: "refines".into(), src_file: "docs/PRD.md".into(), src_line: 1 }]);
     let issues = check(&s, &Config::default()).unwrap();
     assert!(issues.iter().any(|i| i.code == "REFINES_CYCLE"));
+}
+
+fn req_at(id: &str, file: &str, line: i64) -> Node {
+    Node { id: id.into(), kind: "requirement".into(), title: None, line_content: None,
+        def_file: file.into(), def_line: line, heading_level: Some(3) }
+}
+
+fn dup_defs(issues: &[Issue]) -> Vec<&Issue> {
+    issues.iter().filter(|i| i.code == "DUP_DEF").collect()
+}
+
+// verifies REQ-017
+#[test]
+fn id_defined_in_two_files_is_one_dup_def_naming_both_locations() {
+    let mut s = Store::open_in_memory().unwrap();
+    put(&mut s, "docs/b.md", vec![req_at("REQ-X_1", "docs/b.md", 3)], vec![]);
+    put(&mut s, "docs/a.md", vec![req_at("REQ-X_1", "docs/a.md", 1)], vec![]);
+    let issues = check(&s, &Config::default()).unwrap();
+    assert_eq!(dup_defs(&issues), vec![&Issue {
+        code: "DUP_DEF".into(), severity: "error".into(), file: "docs/a.md".into(), line: Some(1),
+        message: "duplicate definition of REQ-X_1; also defined at docs/b.md:3".into(),
+    }]);
+}
+
+#[test]
+fn id_defined_twice_in_one_file_is_one_dup_def_naming_both_lines() {
+    let mut s = Store::open_in_memory().unwrap();
+    put(&mut s, "docs/a.md",
+        vec![req_at("REQ-X_1", "docs/a.md", 1), req_at("REQ-X_1", "docs/a.md", 7)], vec![]);
+    let issues = check(&s, &Config::default()).unwrap();
+    assert_eq!(dup_defs(&issues), vec![&Issue {
+        code: "DUP_DEF".into(), severity: "error".into(), file: "docs/a.md".into(), line: Some(1),
+        message: "duplicate definition of REQ-X_1; also defined at docs/a.md:7".into(),
+    }]);
 }

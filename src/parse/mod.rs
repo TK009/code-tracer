@@ -1,5 +1,6 @@
 pub mod markdown;
 pub mod comment;
+pub mod ids;
 pub mod verb;
 #[cfg(feature = "tree-sitter")]
 pub mod treesitter;

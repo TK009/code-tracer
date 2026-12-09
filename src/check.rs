@@ -1,7 +1,7 @@
 use crate::config::Config;
 use crate::store::{Issue, Store};
 use anyhow::Result;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub const SPINE_VERBS: &[&str] = &["implements", "verifies", "refines"];
 
@@ -9,12 +9,35 @@ pub const SPINE_VERBS: &[&str] = &["implements", "verifies", "refines"];
 // implements REQ-017
 pub fn check(store: &Store, cfg: &Config) -> Result<Vec<Issue>> {
     let mut out = store.all_issues()?;
+    out.extend(duplicate_definitions(store)?);
     out.extend(dangling_refs(store)?);
     out.extend(type_mismatches(store)?);
     out.extend(refines_cycles(store)?);
     out.extend(unverified_with_code(store)?);
     out.extend(orphan_warnings(store)?);
     apply_promotions(&mut out, cfg);
+    Ok(out)
+}
+
+/// One DUP_DEF per id defined more than once, anchored at its first definition.
+fn duplicate_definitions(store: &Store) -> Result<Vec<Issue>> {
+    let mut sites: BTreeMap<String, Vec<(String, i64)>> = BTreeMap::new();
+    for n in store.all_nodes()? {
+        sites.entry(n.id).or_default().push((n.def_file, n.def_line));
+    }
+    let mut out = Vec::new();
+    for (id, mut defs) in sites {
+        if defs.len() < 2 { continue; }
+        defs.sort();
+        let others: Vec<String> = defs[1..].iter().map(|(f, l)| format!("{f}:{l}")).collect();
+        out.push(Issue {
+            code: "DUP_DEF".into(),
+            severity: "error".into(),
+            file: defs[0].0.clone(),
+            line: Some(defs[0].1),
+            message: format!("duplicate definition of {id}; also defined at {}", others.join(", ")),
+        });
+    }
     Ok(out)
 }
 
